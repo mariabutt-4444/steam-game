@@ -1,0 +1,236 @@
+/* Global Base & Layout Shell */
+html {
+  color-scheme: dark;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+}
+
+.emerald-body {
+  margin: 0;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen,
+    Ubuntu, Cantarell, 'Fira Sans', 'Droid Sans', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-main);
+  background-image:
+    radial-gradient(ellipse 80% 45% at 50% -12%, rgba(52, 211, 153, 0.09), transparent 70%),
+    radial-gradient(circle at 90% 15%, rgba(45, 212, 191, 0.05), transparent 45%);
+  color: var(--text-main);
+}
+
+/* Sticky Top Navigation Bar */
+.app-navbar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background-color: var(--bg-navbar-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.app-navbar-inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+  height: 4rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .app-navbar-inner {
+    padding: 0 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-navbar-inner {
+    padding: 0 2rem;
+  }
+}
+
+/* Brand Emblem */
+.brand-mark {
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.2), rgba(163, 230, 53, 0.14));
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: var(--accent-primary);
+  box-shadow: 0 0 16px rgba(52, 211, 153, 0.14);
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+}
+
+.brand-mark:hover {
+  transform: translateY(-1px);
+  border-color: var(--accent-tertiary);
+}
+
+.brand-title {
+  font-weight: 800;
+  font-size: 0.9375rem;
+  letter-spacing: -0.02em;
+  color: var(--text-main);
+  line-height: 1.1;
+  display: block;
+}
+
+.brand-subtitle {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-primary);
+  display: block;
+  margin-top: 0.125rem;
+}
+
+/* Desktop & Mobile Navigation Tabs */
+.nav-tab {
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.625rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  background-color: transparent;
+  cursor: pointer;
+  transition:
+    color var(--transition-fast),
+    background-color var(--transition-fast),
+    border-color var(--transition-fast),
+    box-shadow var(--transition-fast);
+}
+
+.nav-tab:hover {
+  color: var(--text-main);
+  background-color: rgba(27, 57, 51, 0.75);
+  border-color: var(--border-color);
+}
+
+.nav-tab-active {
+  color: var(--bg-main);
+  background: var(--gradient-accent);
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 4px 14px -4px rgba(52, 211, 153, 0.45);
+}
+
+.nav-tab-active:hover {
+  color: var(--bg-main);
+  background: var(--gradient-accent);
+  border-color: transparent;
+}
+
+.mobile-nav-strip {
+  display: flex;
+  overflow-x: auto;
+  padding: 0.5rem 1rem;
+  gap: 0.375rem;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-navbar);
+  scrollbar-width: none;
+}
+
+.mobile-nav-strip::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .mobile-nav-strip {
+    display: none;
+  }
+}
+
+.mobile-nav-tab {
+  padding: 0.4375rem 0.75rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  background-color: transparent;
+  transition: all var(--transition-fast);
+}
+
+.mobile-nav-tab:hover {
+  color: var(--text-main);
+  background-color: var(--bg-card-elevated);
+}
+
+.mobile-nav-tab-active {
+  color: var(--bg-main);
+  background: var(--gradient-accent);
+  font-weight: 700;
+}
+
+/* Main Content Area */
+.app-main {
+  flex: 1;
+  max-width: 80rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+@media (min-width: 640px) {
+  .app-main {
+    padding: 2rem 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-main {
+    padding: 2rem 2rem;
+  }
+}
+
+/* Footer */
+.app-footer {
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-navbar);
+  padding: 1.25rem 1rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-main);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
+}

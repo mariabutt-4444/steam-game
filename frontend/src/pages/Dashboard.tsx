@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../api';
 import { StatsTableResponse } from '../types';
+import { CHART_COLORS, CHART_TOOLTIP_STYLE, TIER_COLORS } from '../styles/chartTheme';
 import {
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   Tooltip,
@@ -23,17 +22,12 @@ import {
   TrendingUp,
   Layers,
   ArrowRight,
+  Compass,
 } from 'lucide-react';
 
 interface DashboardProps {
   onNavigate: (tab: string) => void;
 }
-
-const TIER_COLORS = {
-  Low: '#94a3b8',
-  Medium: '#38bdf8',
-  High: '#f59e0b',
-};
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [tierData, setTierData] = useState<StatsTableResponse | null>(null);
@@ -60,8 +54,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         setSummaryData(sumRes);
         setFreeVsPaidData(freeRes);
         setRejectedCount(rejRes.length);
-      } catch (err: any) {
-        setError(err.message || 'Failed to load dashboard metrics');
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : 'Failed to load dashboard metrics';
+        setError(message);
       } finally {
         setLoading(false);
       }
@@ -72,34 +67,32 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   if (loading) {
     return (
       <div className="flex h-96 items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-rose-500"></div>
+        <div className="em-spinner h-11 w-11" aria-label="Loading dashboard" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-6 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-red-600 dark:text-red-400">
-        <div className="font-semibold text-lg flex items-center gap-2">
+      <div className="em-alert-error">
+        <div className="font-bold text-base flex items-center gap-2">
           <AlertTriangle className="w-5 h-5" /> Error Loading Dashboard
         </div>
-        <p className="mt-1 text-sm">{error}</p>
+        <p className="mt-1 text-sm text-[#ECFDF5]/90">{error}</p>
       </div>
     );
   }
 
-  // Parse summary stats for KPIs
   let totalGames = 1500;
   let medianPrice = 3.99;
   if (summaryData && summaryData.rows) {
     const priceRow = summaryData.rows.find((r) => r[0] === 'price');
     if (priceRow) {
       totalGames = Number(priceRow[1]) || 1500;
-      medianPrice = Number(priceRow[6]) || 3.99; // median is col 6
+      medianPrice = Number(priceRow[6]) || 3.99;
     }
   }
 
-  // Parse Free vs Paid
   let pctFree = 5.7;
   if (freeVsPaidData && freeVsPaidData.rows) {
     const freeRow = freeVsPaidData.rows.find((r) => r[0] === 'Free');
@@ -108,7 +101,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     }
   }
 
-  // Format Tier Chart Data
   const pieChartData =
     tierData?.rows.map((r) => ({
       name: String(r[0]),
@@ -116,7 +108,6 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       pct: Number(r[2]),
     })) || [];
 
-  // Format Yearly Chart Data
   const lineChartData =
     yearlyData?.rows.map((r) => ({
       year: String(r[0]),
@@ -124,115 +115,130 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       avgPrice: Number(r[2]),
     })) || [];
 
+  const tierRatioLabel =
+    pieChartData.length > 0
+      ? pieChartData.map((item) => `${item.pct}%`).join(' / ')
+      : '68.7% / 22.7% / 8.7%';
+
   return (
     <div className="space-y-8">
-      {/* Top Welcome / Pitch */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 bg-gradient-to-r from-rose-900/30 via-slate-800/40 to-slate-800/40 border border-slate-700/50 rounded-2xl">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-800 dark:text-white">
-            Steam Game Popularity Predictor
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
-            Stage 1: Production ETL Pipeline & Structured Exploratory Data Analysis. Architected for Stage 2 (scikit-learn) and Stage 3 (PyTorch + MLflow).
+      {/* Hero Banner */}
+      <section className="em-hero-banner flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="relative z-10 space-y-2">
+          <span className="em-badge em-badge-primary">
+            Steam Catalog Telemetry &bull; Stage 1
+          </span>
+          <h1 className="page-title">Steam Game Popularity Predictor</h1>
+          <p className="page-subtitle max-w-2xl">
+            Production ETL Pipeline &amp; Structured Exploratory Data Analysis. Architected for Stage 2 (scikit-learn) and Stage 3 (PyTorch + MLflow).
           </p>
         </div>
-        <div className="flex gap-3">
+
+        <div className="relative z-10 flex flex-wrap gap-3 shrink-0">
           <button
+            type="button"
+            onClick={() => onNavigate('games')}
+            className="em-btn-secondary"
+          >
+            <Compass className="w-4 h-4 text-[#2DD4BF]" /> Browse Games
+          </button>
+          <button
+            type="button"
             onClick={() => onNavigate('eda')}
-            className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-sm font-medium transition shadow-sm flex items-center gap-1.5"
+            className="em-btn-primary"
           >
             Explore EDA <ArrowRight className="w-4 h-4" />
           </button>
         </div>
-      </div>
+      </section>
 
       {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="p-5 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="em-card em-card-interactive p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#A7C4B8]">
               Total Validated Games
             </span>
-            <div className="p-2 bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 rounded-lg">
+            <div className="em-icon-well em-icon-well-primary">
               <Gamepad2 className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-slate-800 dark:text-white mt-3">
+          <div className="text-3xl font-extrabold text-[#ECFDF5] mt-3 tabular-nums">
             {totalGames.toLocaleString()}
           </div>
-          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1 inline-block">
-            Cleaned & normalized in SQLite
+          <span className="text-xs text-[#4ADE80] font-medium mt-1.5 inline-block">
+            Cleaned &amp; normalized in SQLite
           </span>
         </div>
 
-        <div className="p-5 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+        <div className="em-card em-card-interactive p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#A7C4B8]">
               Free-to-Play Ratio
             </span>
-            <div className="p-2 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 rounded-lg">
+            <div className="em-icon-well em-icon-well-secondary">
               <Gift className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-slate-800 dark:text-white mt-3">
+          <div className="text-3xl font-extrabold text-[#ECFDF5] mt-3 tabular-nums">
             {pctFree}%
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 inline-block">
+          <span className="text-xs text-[#76958A] mt-1.5 inline-block tabular-nums">
             {Math.round((totalGames * pctFree) / 100)} games F2P model
           </span>
         </div>
 
-        <div className="p-5 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+        <div className="em-card em-card-interactive p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#A7C4B8]">
               Median Launch Price
             </span>
-            <div className="p-2 bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 rounded-lg">
+            <div className="em-icon-well em-icon-well-lime">
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-slate-800 dark:text-white mt-3">
+          <div className="text-3xl font-extrabold text-[#ECFDF5] mt-3 tabular-nums">
             ${medianPrice.toFixed(2)}
           </div>
-          <span className="text-xs text-slate-500 dark:text-slate-400 mt-1 inline-block">
+          <span className="text-xs text-[#76958A] mt-1.5 inline-block">
             Indie baseline sweetspot
           </span>
         </div>
 
-        <div className="p-5 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
+        <div className="em-card em-card-interactive p-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#A7C4B8]">
               Rejected (Dead-letter)
             </span>
-            <div className="p-2 bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400 rounded-lg">
+            <div className="em-icon-well em-icon-well-warning">
               <AlertTriangle className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-slate-800 dark:text-white mt-3">
+          <div className="text-3xl font-extrabold text-[#ECFDF5] mt-3 tabular-nums">
             {rejectedCount}
           </div>
-          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1 inline-block">
+          <span className="text-xs text-[#4ADE80] font-medium mt-1.5 inline-block">
             Zero silent drops / 100% audited
           </span>
         </div>
-      </div>
+      </section>
 
       {/* Visual Analytics Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Tier Distribution Donut */}
-        <div className="p-6 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm flex flex-col justify-between">
+        <div className="em-card em-card-interactive p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <Layers className="w-4 h-4 text-rose-500" />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[#ECFDF5] flex items-center gap-2">
+                <Layers className="w-4 h-4 text-[#34D399]" />
                 Popularity Tier Distribution
               </h2>
-              <span className="text-xs text-amber-500 font-semibold bg-amber-500/10 px-2 py-0.5 rounded">
-                68.7% / 22.7% / 8.7%
+              <span className="text-[11px] font-mono font-semibold text-[#A3E635] bg-[#A3E635]/10 border border-[#A3E635]/25 px-2 py-0.5 rounded-md tabular-nums">
+                {tierRatioLabel}
               </span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-              Low (≤20k), Medium (20k-200k), High (&gt;200k owners)
+            <p className="text-xs text-[#A7C4B8] mt-1">
+              Low (&le;20k), Medium (20k-200k), High (&gt;200k owners)
             </p>
           </div>
 
@@ -243,39 +249,43 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   data={pieChartData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={60}
-                  outerRadius={85}
+                  innerRadius={58}
+                  outerRadius={84}
                   paddingAngle={4}
                   dataKey="count"
+                  stroke="#0B1716"
+                  strokeWidth={2}
                 >
                   {pieChartData.map((entry) => (
                     <Cell
                       key={`cell-${entry.name}`}
-                      fill={TIER_COLORS[entry.name as keyof typeof TIER_COLORS] || '#94a3b8'}
+                      fill={TIER_COLORS[entry.name] || CHART_COLORS.muted}
                     />
                   ))}
                 </Pie>
                 <Tooltip
-                  formatter={(val: any, name: any, item: any) => [
-                    `${val} games (${item.payload.pct}%)`,
+                  formatter={(val: number, name: string, item: { payload?: { pct?: number } }) => [
+                    `${val} games (${item.payload?.pct ?? 0}%)`,
                     name,
                   ]}
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    borderColor: '#334155',
-                    borderRadius: '8px',
-                    color: '#f8fafc',
-                  }}
+                  contentStyle={CHART_TOOLTIP_STYLE}
+                  itemStyle={{ color: '#ECFDF5' }}
                 />
               </PieChart>
             </ResponsiveContainer>
           </div>
 
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-center text-xs">
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[#294B42] text-center text-xs">
             {pieChartData.map((item) => (
-              <div key={item.name} className="flex flex-col">
-                <span className="text-slate-500 dark:text-slate-400">{item.name}</span>
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+              <div key={item.name} className="flex flex-col items-center">
+                <span className="text-[#76958A] font-medium flex items-center gap-1.5">
+                  <span
+                    className="w-2 h-2 rounded-full inline-block"
+                    style={{ backgroundColor: TIER_COLORS[item.name] || CHART_COLORS.muted }}
+                  />
+                  {item.name}
+                </span>
+                <span className="font-bold text-[#ECFDF5] mt-0.5 tabular-nums">
                   {item.count} ({item.pct}%)
                 </span>
               </div>
@@ -284,52 +294,56 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
 
         {/* Releases Over Time Line Chart */}
-        <div className="lg:col-span-2 p-6 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm flex flex-col justify-between">
+        <div className="lg:col-span-2 em-card em-card-interactive p-6 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-slate-800 dark:text-white flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-emerald-500" />
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-[#ECFDF5] flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-[#2DD4BF]" />
                 Yearly Release Momentum
               </h2>
-              <span className="text-xs text-slate-400">Catalog progression</span>
+              <span className="text-xs font-medium text-[#76958A]">Catalog progression</span>
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            <p className="text-xs text-[#A7C4B8] mt-1">
               Reflects the explosion of indie titles leading up to 2018 peak
             </p>
           </div>
 
           <div className="h-64 my-2">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={lineChartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
-                <XAxis dataKey="year" stroke="#94a3b8" fontSize={11} />
-                <YAxis stroke="#94a3b8" fontSize={11} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: '#1e293b',
-                    borderColor: '#334155',
-                    borderRadius: '8px',
-                    color: '#f8fafc',
-                  }}
+              <LineChart data={lineChartData} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.65} />
+                <XAxis
+                  dataKey="year"
+                  stroke={CHART_COLORS.axis}
+                  tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                  axisLine={{ stroke: CHART_COLORS.grid }}
+                  tickLine={false}
                 />
+                <YAxis
+                  stroke={CHART_COLORS.axis}
+                  tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                  axisLine={{ stroke: CHART_COLORS.grid }}
+                  tickLine={false}
+                />
+                <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
                 <Line
                   type="monotone"
                   dataKey="count"
                   name="Releases"
-                  stroke="#38bdf8"
+                  stroke={CHART_COLORS.primary}
                   strokeWidth={3}
-                  dot={{ r: 3, fill: '#38bdf8' }}
-                  activeDot={{ r: 6 }}
+                  dot={{ r: 3.5, fill: CHART_COLORS.primary, strokeWidth: 0 }}
+                  activeDot={{ r: 6, fill: CHART_COLORS.lime, stroke: '#0B1716', strokeWidth: 2 }}
                 />
               </LineChart>
             </ResponsiveContainer>
           </div>
 
-          <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+          <p className="text-xs text-[#A7C4B8] italic pt-2 border-t border-[#294B42]/70">
             {yearlyData?.insight}
           </p>
         </div>
-      </div>
+      </section>
     </div>
   );
 };

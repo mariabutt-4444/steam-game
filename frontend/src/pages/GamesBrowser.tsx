@@ -1,20 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
-import { GameListItem, GameDetail, PaginatedGames } from '../types';
+import { GameDetail, PaginatedGames } from '../types';
 import {
   Search,
-  Filter,
   X,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  Tag,
-  Monitor,
-  Users,
   Star,
-  DollarSign,
-  Clock,
-  Award,
 } from 'lucide-react';
 
 export const GamesBrowser: React.FC = () => {
@@ -22,14 +15,12 @@ export const GamesBrowser: React.FC = () => {
   const [genres, setGenres] = useState<string[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
 
-  // Filters
   const [search, setSearch] = useState<string>('');
   const [selectedGenre, setSelectedGenre] = useState<string>('');
   const [selectedTier, setSelectedTier] = useState<string>('');
   const [page, setPage] = useState<number>(1);
   const [pageSize] = useState<number>(15);
 
-  // Detail Drawer
   const [selectedAppid, setSelectedAppid] = useState<number | null>(null);
   const [detailGame, setDetailGame] = useState<GameDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState<boolean>(false);
@@ -67,7 +58,17 @@ export const GamesBrowser: React.FC = () => {
     fetchGames();
   }, [search, selectedGenre, selectedTier, page, pageSize]);
 
-  // Handle drawer open
+  useEffect(() => {
+    if (selectedAppid === null) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeDetail();
+      }
+    };
+    document.addEventListener('keydown', handleEsc);
+    return () => document.removeEventListener('keydown', handleEsc);
+  }, [selectedAppid]);
+
   const openDetail = async (appid: number) => {
     setSelectedAppid(appid);
     try {
@@ -86,14 +87,14 @@ export const GamesBrowser: React.FC = () => {
     setDetailGame(null);
   };
 
-  const getTierBadge = (tier: string) => {
+  const getTierBadgeClass = (tier: string) => {
     switch (tier) {
       case 'High':
-        return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
+        return 'em-badge em-badge-high';
       case 'Medium':
-        return 'bg-rose-500/10 text-rose-500 border-rose-500/20';
+        return 'em-badge em-badge-medium';
       default:
-        return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
+        return 'em-badge em-badge-low';
     }
   };
 
@@ -101,19 +102,16 @@ export const GamesBrowser: React.FC = () => {
     <div className="space-y-6">
       {/* Title */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-800 dark:text-white">
-          Games Catalog Browser
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <h1 className="page-title">Games Catalog Browser</h1>
+        <p className="page-subtitle">
           Paginated exploration of validated games in the database with search and multi-criteria filters.
         </p>
       </div>
 
       {/* Filter Bar */}
-      <div className="p-4 bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm flex flex-col md:flex-row gap-4 justify-between items-center">
-        {/* Search Input */}
+      <div className="em-card p-4 flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
         <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+          <Search className="w-4 h-4 text-[#76958A] absolute left-3 top-2.5 pointer-events-none" />
           <input
             type="text"
             placeholder="Search game, developer, publisher..."
@@ -122,54 +120,57 @@ export const GamesBrowser: React.FC = () => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-rose-500"
+            className="em-input em-input-with-icon"
           />
         </div>
 
-        {/* Dropdowns */}
         <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          {/* Genre select */}
-          <select
-            value={selectedGenre}
-            onChange={(e) => {
-              setSelectedGenre(e.target.value);
-              setPage(1);
-            }}
-            className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-rose-500"
-          >
-            <option value="">All Genres</option>
-            {genres.map((g) => (
-              <option key={g} value={g}>
-                {g}
-              </option>
-            ))}
-          </select>
+          <div className="w-full sm:w-44">
+            <select
+              aria-label="Filter by genre"
+              value={selectedGenre}
+              onChange={(e) => {
+                setSelectedGenre(e.target.value);
+                setPage(1);
+              }}
+              className="em-select"
+            >
+              <option value="">All Genres</option>
+              {genres.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
 
-          {/* Tier select */}
-          <select
-            value={selectedTier}
-            onChange={(e) => {
-              setSelectedTier(e.target.value);
-              setPage(1);
-            }}
-            className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-rose-500"
-          >
-            <option value="">All Popularity Tiers</option>
-            <option value="Low">Low (≤ 20,000)</option>
-            <option value="Medium">Medium (20k - 200k)</option>
-            <option value="High">High (&gt; 200,000)</option>
-          </select>
+          <div className="w-full sm:w-48">
+            <select
+              aria-label="Filter by popularity tier"
+              value={selectedTier}
+              onChange={(e) => {
+                setSelectedTier(e.target.value);
+                setPage(1);
+              }}
+              className="em-select"
+            >
+              <option value="">All Popularity Tiers</option>
+              <option value="Low">Low (&le; 20,000)</option>
+              <option value="Medium">Medium (20k - 200k)</option>
+              <option value="High">High (&gt; 200,000)</option>
+            </select>
+          </div>
 
-          {/* Reset Filters */}
           {(search || selectedGenre || selectedTier) && (
             <button
+              type="button"
               onClick={() => {
                 setSearch('');
                 setSelectedGenre('');
                 setSelectedTier('');
                 setPage(1);
               }}
-              className="text-xs text-rose-500 hover:underline px-2 py-1"
+              className="em-btn-ghost"
             >
               Clear filters
             </button>
@@ -178,75 +179,72 @@ export const GamesBrowser: React.FC = () => {
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+      <div className="em-card overflow-hidden">
         {loading ? (
           <div className="h-96 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
+            <div className="em-spinner h-9 w-9" aria-label="Loading games" />
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-              <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 uppercase font-semibold border-b border-slate-200 dark:border-slate-800">
+            <table className="em-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3">App ID</th>
-                  <th className="px-5 py-3">Title</th>
-                  <th className="px-5 py-3">Year</th>
-                  <th className="px-5 py-3">Price</th>
-                  <th className="px-5 py-3">Popularity Tier</th>
-                  <th className="px-5 py-3">Estimated Owners</th>
-                  <th className="px-5 py-3">Review Score</th>
-                  <th className="px-5 py-3">Genres</th>
-                  <th className="px-5 py-3 text-right">Action</th>
+                  <th>App ID</th>
+                  <th>Title</th>
+                  <th>Year</th>
+                  <th>Price</th>
+                  <th>Popularity Tier</th>
+                  <th>Estimated Owners</th>
+                  <th>Review Score</th>
+                  <th>Genres</th>
+                  <th className="text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+              <tbody>
                 {gamesData && gamesData.items.length > 0 ? (
                   gamesData.items.map((game) => (
                     <tr
                       key={game.appid}
                       onClick={() => openDetail(game.appid)}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors cursor-pointer"
+                      className="cursor-pointer"
                     >
-                      <td className="px-5 py-3.5 font-mono text-slate-400">#{game.appid}</td>
-                      <td className="px-5 py-3.5 font-medium text-slate-800 dark:text-white max-w-xs truncate">
+                      <td className="font-mono text-[#76958A] tabular-nums">#{game.appid}</td>
+                      <td className="font-semibold text-[#ECFDF5] max-w-xs truncate">
                         {game.name}
                       </td>
-                      <td className="px-5 py-3.5 text-slate-500">{game.release_year || 'N/A'}</td>
-                      <td className="px-5 py-3.5 font-medium">
+                      <td className="text-[#A7C4B8] tabular-nums">
+                        {game.release_year || 'N/A'}
+                      </td>
+                      <td className="font-medium tabular-nums">
                         {game.is_free ? (
-                          <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                            Free
-                          </span>
+                          <span className="text-[#4ADE80] font-bold">Free</span>
                         ) : (
-                          `$${game.price.toFixed(2)}`
+                          <span className="text-[#ECFDF5]">${game.price.toFixed(2)}</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${getTierBadge(
-                            game.popularity_tier
-                          )}`}
-                        >
+                      <td>
+                        <span className={getTierBadgeClass(game.popularity_tier)}>
                           {game.popularity_tier}
                         </span>
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-slate-500">{game.owners}</td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1.5 font-medium">
-                          <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                      <td className="font-mono text-[#A7C4B8] tabular-nums">{game.owners}</td>
+                      <td>
+                        <div className="flex items-center gap-1.5 font-semibold text-[#ECFDF5] tabular-nums">
+                          <Star className="w-3.5 h-3.5 text-[#FBBF24] fill-[#FBBF24]" />
                           <span>{(game.review_score * 100).toFixed(0)}%</span>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5 text-slate-500 max-w-xs truncate">
+                      <td className="text-[#A7C4B8] max-w-xs truncate">
                         {game.genres || 'N/A'}
                       </td>
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="text-right">
                         <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             openDetail(game.appid);
                           }}
-                          className="px-2.5 py-1 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded transition"
+                          className="em-btn-ghost"
                         >
                           Inspect
                         </button>
@@ -255,7 +253,7 @@ export const GamesBrowser: React.FC = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={9} className="px-5 py-12 text-center text-slate-400">
+                    <td colSpan={9} className="px-5 py-12 text-center text-[#76958A]">
                       No games match your criteria
                     </td>
                   </tr>
@@ -267,38 +265,42 @@ export const GamesBrowser: React.FC = () => {
 
         {/* Pagination Bar */}
         {gamesData && gamesData.total_pages > 1 && (
-          <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-            <div>
+          <div className="p-4 border-t border-[#294B42] bg-[#102320] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#A7C4B8]">
+            <div className="tabular-nums">
               Showing{' '}
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
+              <span className="font-semibold text-[#ECFDF5]">
                 {(page - 1) * pageSize + 1}
               </span>{' '}
               to{' '}
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
+              <span className="font-semibold text-[#ECFDF5]">
                 {Math.min(page * pageSize, gamesData.total)}
               </span>{' '}
               of{' '}
-              <span className="font-semibold text-slate-700 dark:text-slate-300">
+              <span className="font-semibold text-[#ECFDF5]">
                 {gamesData.total}
               </span>{' '}
               titles
             </div>
 
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
+                type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                className="em-btn-secondary px-2 py-1.5"
+                aria-label="Previous page"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2 font-medium text-slate-700 dark:text-slate-300">
+              <span className="px-2.5 font-semibold text-[#ECFDF5] tabular-nums">
                 Page {page} of {gamesData.total_pages}
               </span>
               <button
+                type="button"
                 disabled={page >= gamesData.total_pages}
                 onClick={() => setPage((p) => Math.min(gamesData.total_pages, p + 1))}
-                className="p-1.5 rounded border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                className="em-btn-secondary px-2 py-1.5"
+                aria-label="Next page"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
@@ -309,21 +311,32 @@ export const GamesBrowser: React.FC = () => {
 
       {/* Detail Slide-Over Drawer */}
       {selectedAppid !== null && (
-        <div className="fixed inset-0 z-50 bg-slate-800/50 backdrop-blur-xs flex justify-end">
-          <div className="w-full max-w-lg bg-white dark:bg-slate-800 border-l border-slate-200 dark:border-slate-800 h-full p-6 overflow-y-auto space-y-6 shadow-2xl">
+        <div
+          className="em-drawer-backdrop"
+          onClick={closeDetail}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Game details"
+        >
+          <div
+            className="em-drawer-panel space-y-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* Drawer Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div className="flex items-center justify-between border-b border-[#294B42] pb-4">
               <div>
-                <span className="text-xs font-mono text-slate-400">
+                <span className="text-xs font-mono text-[#34D399]">
                   AppID: {selectedAppid}
                 </span>
-                <h2 className="text-lg font-bold text-slate-800 dark:text-white mt-0.5">
+                <h2 className="text-lg font-bold text-[#ECFDF5] mt-0.5">
                   {detailGame?.name || 'Loading Game...'}
                 </h2>
               </div>
               <button
+                type="button"
                 onClick={closeDetail}
-                className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 text-[#76958A] hover:text-[#ECFDF5] rounded-lg hover:bg-[#1B3933] transition-colors"
+                aria-label="Close game detail drawer"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -331,29 +344,25 @@ export const GamesBrowser: React.FC = () => {
 
             {detailLoading || !detailGame ? (
               <div className="h-64 flex items-center justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
+                <div className="em-spinner h-8 w-8" aria-label="Loading game detail" />
               </div>
             ) : (
               <div className="space-y-6 text-xs">
                 {/* Meta stats badges */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg">
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">
+                  <div className="p-3.5 em-card-elevated">
+                    <span className="text-[#76958A] block text-[10px] uppercase font-bold tracking-wider">
                       Popularity Tier
                     </span>
-                    <span
-                      className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${getTierBadge(
-                        detailGame.popularity_tier
-                      )}`}
-                    >
+                    <span className={`mt-1.5 ${getTierBadgeClass(detailGame.popularity_tier)}`}>
                       {detailGame.popularity_tier}
                     </span>
                   </div>
-                  <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg">
-                    <span className="text-slate-400 block text-[10px] uppercase font-bold">
+                  <div className="p-3.5 em-card-elevated">
+                    <span className="text-[#76958A] block text-[10px] uppercase font-bold tracking-wider">
                       Price
                     </span>
-                    <span className="text-sm font-bold text-slate-800 dark:text-white mt-1 block">
+                    <span className="text-sm font-bold text-[#ECFDF5] mt-1.5 block tabular-nums">
                       {detailGame.is_free ? 'Free to Play' : `$${detailGame.price.toFixed(2)}`}
                     </span>
                   </div>
@@ -361,43 +370,43 @@ export const GamesBrowser: React.FC = () => {
 
                 {/* Pre-launch Model Features Section */}
                 <div>
-                  <h3 className="font-bold text-slate-800 dark:text-white uppercase tracking-wider text-[11px] mb-2.5 text-rose-500">
+                  <h3 className="font-bold uppercase tracking-wider text-[11px] mb-2.5 text-[#34D399]">
                     Pre-Launch Predictor Features (Stage 2/3 Inputs)
                   </h3>
-                  <div className="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2.5">
-                    <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/50">
-                      <span className="text-slate-500">Release Date</span>
-                      <span className="font-medium text-slate-800 dark:text-white">
+                  <div className="em-card-elevated p-4 space-y-2.5">
+                    <div className="flex justify-between gap-4 py-1 border-b border-[#294B42]">
+                      <span className="text-[#A7C4B8]">Release Date</span>
+                      <span className="font-medium text-[#ECFDF5] text-right">
                         {detailGame.release_date || 'N/A'} (Month: {detailGame.release_month})
                       </span>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/50">
-                      <span className="text-slate-500">Developer</span>
-                      <span className="font-medium text-slate-800 dark:text-white">
+                    <div className="flex justify-between gap-4 py-1 border-b border-[#294B42]">
+                      <span className="text-[#A7C4B8]">Developer</span>
+                      <span className="font-medium text-[#ECFDF5] text-right">
                         {detailGame.developer || 'N/A'}
                       </span>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/50">
-                      <span className="text-slate-500">Publisher</span>
-                      <span className="font-medium text-slate-800 dark:text-white">
+                    <div className="flex justify-between gap-4 py-1 border-b border-[#294B42]">
+                      <span className="text-[#A7C4B8]">Publisher</span>
+                      <span className="font-medium text-[#ECFDF5] text-right">
                         {detailGame.publisher || 'N/A'}
                       </span>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/50">
-                      <span className="text-slate-500">Supported Platforms</span>
-                      <span className="font-medium text-slate-800 dark:text-white">
+                    <div className="flex justify-between gap-4 py-1 border-b border-[#294B42]">
+                      <span className="text-[#A7C4B8]">Supported Platforms</span>
+                      <span className="font-medium text-[#ECFDF5] text-right">
                         {detailGame.platforms}
                       </span>
                     </div>
-                    <div className="flex justify-between py-1 border-b border-slate-200/60 dark:border-slate-700/50">
-                      <span className="text-slate-500">Required Age / Achievements</span>
-                      <span className="font-medium text-slate-800 dark:text-white">
+                    <div className="flex justify-between gap-4 py-1 border-b border-[#294B42]">
+                      <span className="text-[#A7C4B8]">Required Age / Achievements</span>
+                      <span className="font-medium text-[#ECFDF5] text-right tabular-nums">
                         Age: {detailGame.required_age}+ | Achievements: {detailGame.achievements}
                       </span>
                     </div>
-                    <div className="flex justify-between py-1">
-                      <span className="text-slate-500">Genres</span>
-                      <span className="font-medium text-slate-800 dark:text-white text-right max-w-xs">
+                    <div className="flex justify-between gap-4 py-1">
+                      <span className="text-[#A7C4B8]">Genres</span>
+                      <span className="font-medium text-[#ECFDF5] text-right max-w-xs">
                         {detailGame.genres || 'N/A'}
                       </span>
                     </div>
@@ -406,28 +415,28 @@ export const GamesBrowser: React.FC = () => {
 
                 {/* Post-launch Outcomes Warning Section */}
                 <div>
-                  <div className="flex items-center gap-1.5 text-amber-500 font-bold uppercase tracking-wider text-[11px] mb-2.5">
+                  <div className="flex items-center gap-1.5 text-[#FBBF24] font-bold uppercase tracking-wider text-[11px] mb-2.5">
                     <Star className="w-3.5 h-3.5" />
                     Post-Launch Outcomes (Data Leakage - Excluded from ML)
                   </div>
-                  <div className="bg-amber-500/5 border border-amber-500/20 p-4 rounded-xl space-y-2">
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Estimated Owners</span>
-                      <span className="font-mono font-bold text-slate-800 dark:text-white">
+                  <div className="em-alert-warning space-y-2 text-[#ECFDF5]">
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#A7C4B8]">Estimated Owners</span>
+                      <span className="font-mono font-bold tabular-nums text-right">
                         {detailGame.owners} (Mid: {detailGame.owners_mid.toLocaleString()})
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Ratings Ratio</span>
-                      <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                        {detailGame.positive_ratings.toLocaleString()} 👍 /{' '}
-                        {detailGame.negative_ratings.toLocaleString()} 👎 (
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#A7C4B8]">Ratings Ratio</span>
+                      <span className="font-medium text-[#4ADE80] text-right tabular-nums">
+                        {detailGame.positive_ratings.toLocaleString()} + /{' '}
+                        {detailGame.negative_ratings.toLocaleString()} - (
                         {(detailGame.review_score * 100).toFixed(1)}%)
                       </span>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Average Forever Playtime</span>
-                      <span className="font-medium text-slate-800 dark:text-white">
+                    <div className="flex justify-between gap-3">
+                      <span className="text-[#A7C4B8]">Average Forever Playtime</span>
+                      <span className="font-medium text-right tabular-nums">
                         {detailGame.average_playtime} mins (Median: {detailGame.median_playtime}{' '}
                         mins)
                       </span>
@@ -441,9 +450,9 @@ export const GamesBrowser: React.FC = () => {
                     href={`https://store.steampowered.com/app/${detailGame.appid}`}
                     target="_blank"
                     rel="noreferrer"
-                    className="w-full py-2.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white rounded-lg text-center font-medium transition flex items-center justify-center gap-2"
+                    className="em-btn-secondary w-full py-2.5"
                   >
-                    Open on Steam Store <ExternalLink className="w-4 h-4" />
+                    Open on Steam Store <ExternalLink className="w-4 h-4 text-[#34D399]" />
                   </a>
                 </div>
               </div>

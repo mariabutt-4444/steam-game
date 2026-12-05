@@ -6,6 +6,8 @@ import {
   StatsTableResponse,
   RejectedGameItem,
   PipelineRunResponse,
+  PredictRequest,
+  PredictResponse,
 } from './types';
 
 const rawBase = import.meta.env.VITE_API_URL || 'http://localhost:8000';
@@ -57,5 +59,14 @@ export const api = {
       headers: {
         'X-API-Key': apiKey,
       },
+    }),
+
+  predictPopularity: (payload: PredictRequest) =>
+    fetchJson<PredictResponse>(`${API_BASE}/predict`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
     }),
 };

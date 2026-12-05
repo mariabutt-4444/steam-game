@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Steam Game Popularity Predictor">
+  <rect width="64" height="64" rx="14" fill="#102320" />
+  <path
+    d="M19 22h26c5.2 0 8.8 3.6 9.9 9.5l1.9 10.2c.8 4.4-2.5 8.3-6.7 8.3-2.5 0-4.7-1.4-6.2-3.9L40.4 40H23.6l-3.5 6.1C18.6 48.6 16.4 50 13.9 50c-4.2 0-7.5-3.9-6.7-8.3l1.9-10.2C10.2 25.6 13.8 22 19 22Z"
+    fill="#34D399"
+  />
+  <rect x="22.5" y="17" width="19" height="19.5" rx="3.5" fill="#102320" />
+  <rect x="25" y="28.5" width="3.5" height="6" rx="1" fill="#A3E635" />
+  <rect x="30.25" y="24" width="3.5" height="10.5" rx="1" fill="#A3E635" />
+  <rect x="35.5" y="19" width="3.5" height="15.5" rx="1" fill="#A3E635" />
+  <circle cx="15.5" cy="32" r="3.2" fill="#102320" />
+  <circle cx="49" cy="29.5" r="2.1" fill="#102320" />
+  <circle cx="46.5" cy="34.5" r="2.1" fill="#102320" />
+</svg>

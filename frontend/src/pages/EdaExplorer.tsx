@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { api } from '../api';
 import { StatsIndexItem, StatsTableResponse } from '../types';
+import { useSound } from '../context/SoundContext';
+import { CHART_COLORS, CHART_TOOLTIP_STYLE } from '../styles/chartTheme';
 import {
   BarChart,
   Bar,
@@ -17,7 +19,6 @@ import {
   Sparkles,
   BarChart2,
   Table as TableIcon,
-  HelpCircle,
 } from 'lucide-react';
 
 export const EdaExplorer: React.FC = () => {
@@ -27,6 +28,8 @@ export const EdaExplorer: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [viewMode, setViewMode] = useState<'both' | 'table' | 'chart'>('both');
+
+  const { playEdaTableTransition } = useSound();
 
   useEffect(() => {
     async function loadIndex() {
@@ -60,6 +63,12 @@ export const EdaExplorer: React.FC = () => {
     loadTable();
   }, [activeTable]);
 
+  const handleSelectTable = (tableName: string) => {
+    if (tableName === activeTable) return;
+    setActiveTable(tableName);
+    playEdaTableTransition();
+  };
+
   const downloadCsv = () => {
     if (!currentTableData) return;
     const header = currentTableData.columns.join(',');
@@ -83,7 +92,6 @@ export const EdaExplorer: React.FC = () => {
       )
     ) || [];
 
-  // Helper chart renderer based on activeTable
   const renderChart = () => {
     if (!currentTableData || currentTableData.rows.length === 0) return null;
 
@@ -96,12 +104,32 @@ export const EdaExplorer: React.FC = () => {
       return (
         <div className="h-72 my-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="genre" stroke="#94a3b8" fontSize={11} interval={0} angle={-25} textAnchor="end" height={50} />
-              <YAxis stroke="#94a3b8" fontSize={11} />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc' }} />
-              <Bar dataKey="avgOwners" name="Avg Owners (Mid)" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 8 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.6} />
+              <XAxis
+                dataKey="genre"
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                interval={0}
+                angle={-25}
+                textAnchor="end"
+                height={54}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Bar
+                dataKey="avgOwners"
+                name="Avg Owners (Mid)"
+                fill={CHART_COLORS.primary}
+                radius={[5, 5, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -118,15 +146,33 @@ export const EdaExplorer: React.FC = () => {
       return (
         <div className="h-72 my-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="band" stroke="#94a3b8" fontSize={12} />
-              <YAxis stroke="#94a3b8" fontSize={12} unit="%" />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc' }} />
-              <Legend wrapperStyle={{ paddingTop: 10 }} />
-              <Bar dataKey="pctLow" name="Low Tier %" fill="#94a3b8" stackId="a" />
-              <Bar dataKey="pctMed" name="Medium Tier %" fill="#38bdf8" stackId="a" />
-              <Bar dataKey="pctHigh" name="High Tier %" fill="#f59e0b" stackId="a" />
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.6} />
+              <XAxis
+                dataKey="band"
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                unit="%"
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Legend wrapperStyle={{ paddingTop: 10, fontSize: 12, color: '#A7C4B8' }} />
+              <Bar dataKey="pctLow" name="Low Tier %" fill={CHART_COLORS.muted} stackId="a" />
+              <Bar dataKey="pctMed" name="Medium Tier %" fill={CHART_COLORS.secondary} stackId="a" />
+              <Bar
+                dataKey="pctHigh"
+                name="High Tier %"
+                fill={CHART_COLORS.lime}
+                stackId="a"
+                radius={[4, 4, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -142,14 +188,35 @@ export const EdaExplorer: React.FC = () => {
       return (
         <div className="h-72 my-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="category" stroke="#94a3b8" fontSize={12} />
-              <YAxis stroke="#94a3b8" fontSize={12} />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc' }} />
-              <Legend wrapperStyle={{ paddingTop: 10 }} />
-              <Bar dataKey="avgOwners" name="Avg Owners" fill="#10b981" radius={[4, 4, 0, 0]} />
-              <Bar dataKey="medianOwners" name="Median Owners" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.6} />
+              <XAxis
+                dataKey="category"
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Legend wrapperStyle={{ paddingTop: 10, fontSize: 12, color: '#A7C4B8' }} />
+              <Bar
+                dataKey="avgOwners"
+                name="Avg Owners"
+                fill={CHART_COLORS.primary}
+                radius={[5, 5, 0, 0]}
+              />
+              <Bar
+                dataKey="medianOwners"
+                name="Median Owners"
+                fill={CHART_COLORS.secondary}
+                radius={[5, 5, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -165,12 +232,32 @@ export const EdaExplorer: React.FC = () => {
       return (
         <div className="h-72 my-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="platform" stroke="#94a3b8" fontSize={11} interval={0} angle={-15} textAnchor="end" height={45} />
-              <YAxis stroke="#94a3b8" fontSize={12} />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc' }} />
-              <Bar dataKey="games" name="Total Titles" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 6 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.6} />
+              <XAxis
+                dataKey="platform"
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                interval={0}
+                angle={-15}
+                textAnchor="end"
+                height={48}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Bar
+                dataKey="games"
+                name="Total Titles"
+                fill={CHART_COLORS.secondary}
+                radius={[5, 5, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -187,12 +274,28 @@ export const EdaExplorer: React.FC = () => {
       return (
         <div className="h-72 my-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="year" stroke="#94a3b8" fontSize={11} />
-              <YAxis stroke="#94a3b8" fontSize={11} />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc' }} />
-              <Bar dataKey="games" name="Titles Released" fill="#06b6d4" radius={[4, 4, 0, 0]} />
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.6} />
+              <XAxis
+                dataKey="year"
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 11 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Bar
+                dataKey="games"
+                name="Titles Released"
+                fill={CHART_COLORS.primary}
+                radius={[5, 5, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -208,54 +311,66 @@ export const EdaExplorer: React.FC = () => {
       return (
         <div className="h-72 my-4">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-              <XAxis dataKey="tier" stroke="#94a3b8" fontSize={12} />
-              <YAxis stroke="#94a3b8" fontSize={12} />
-              <Tooltip contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', borderRadius: '8px', color: '#f8fafc' }} />
-              <Bar dataKey="count" name="Games Count" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+            <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} opacity={0.6} />
+              <XAxis
+                dataKey="tier"
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <YAxis
+                stroke={CHART_COLORS.axis}
+                tick={{ fill: CHART_COLORS.axis, fontSize: 12 }}
+                axisLine={{ stroke: CHART_COLORS.grid }}
+                tickLine={false}
+              />
+              <Tooltip contentStyle={CHART_TOOLTIP_STYLE} />
+              <Bar
+                dataKey="count"
+                name="Games Count"
+                fill={CHART_COLORS.lime}
+                radius={[5, 5, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
       );
     }
 
-    // Default correlation heat-grid preview or summary
     return (
-      <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-lg text-xs text-slate-500 text-center my-4">
+      <div className="p-4 em-card-elevated text-xs text-[#A7C4B8] text-center my-4">
         Visual representation ready in statistical table below.
       </div>
     );
   };
 
-  const formatTableName = (name: string) => {
-    return name
+  const formatTableName = (name: string) =>
+    name
       .split('_')
       .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
       .join(' ');
-  };
 
   return (
     <div className="space-y-6">
       {/* Header and Table Tabs */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-800 dark:text-white">
-          Exploratory Data Analysis Explorer
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+        <h1 className="page-title">Exploratory Data Analysis Explorer</h1>
+        <p className="page-subtitle">
           Explore all 9 structured EDA tables with auto-generated statistical insights and interactive visualizations.
         </p>
 
         {/* Horizontal Navigation Tabs */}
-        <div className="flex gap-2 overflow-x-auto pb-2 pt-4 border-b border-slate-200 dark:border-slate-800 scrollbar-thin">
+        <div className="flex gap-2 overflow-x-auto pb-3 pt-4 border-b border-[#294B42]">
           {tablesList.map((tab) => (
             <button
               key={tab.table_name}
-              onClick={() => setActiveTable(tab.table_name)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all ${activeTable === tab.table_name
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'bg-white dark:bg-slate-800/60 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700/60'
-                }`}
+              type="button"
+              onClick={() => handleSelectTable(tab.table_name)}
+              className={`em-pill-tab ${
+                activeTable === tab.table_name ? 'em-pill-tab-active' : ''
+              }`}
             >
               {formatTableName(tab.table_name)}
             </button>
@@ -264,16 +379,16 @@ export const EdaExplorer: React.FC = () => {
       </div>
 
       {/* Main EDA Content Container */}
-      <div className="bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm p-6 space-y-6">
+      <div className="em-card p-5 sm:p-6 space-y-6">
         {/* Insight Banner */}
-        <div className="p-4 bg-gradient-to-r from-rose-500/10 via-rose-500/5 to-transparent border-l-4 border-rose-500 rounded-r-xl">
+        <div className="em-insight-banner">
           <div className="flex items-start gap-3">
-            <Sparkles className="w-5 h-5 text-rose-500 shrink-0 mt-0.5" />
+            <Sparkles className="w-5 h-5 text-[#A3E635] shrink-0 mt-0.5" />
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#34D399]">
                 Auto-Generated Finding
               </span>
-              <p className="text-sm text-slate-800 dark:text-slate-200 font-medium mt-0.5">
+              <p className="text-sm text-[#ECFDF5] font-medium mt-0.5">
                 {currentTableData?.insight || 'Loading analysis insight...'}
               </p>
             </div>
@@ -281,90 +396,89 @@ export const EdaExplorer: React.FC = () => {
         </div>
 
         {/* Toolbar: Search, View Mode, Download CSV */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
           <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-4 h-4 text-[#76958A] absolute left-3 top-2.5 pointer-events-none" />
             <input
               type="text"
               placeholder="Search table values..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-none focus:ring-1 focus:ring-rose-500"
+              className="em-input em-input-with-icon"
             />
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
-            <div className="flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
+          <div className="flex flex-wrap items-center gap-3 justify-between sm:justify-end">
+            <div className="em-segmented">
               <button
+                type="button"
                 onClick={() => setViewMode('both')}
-                className={`px-2.5 py-1 text-xs rounded-md transition ${viewMode === 'both'
-                  ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-xs font-semibold'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
-                  }`}
+                className={`em-segmented-item ${
+                  viewMode === 'both' ? 'em-segmented-item-active' : ''
+                }`}
               >
                 All
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('chart')}
-                className={`px-2.5 py-1 text-xs rounded-md transition flex items-center gap-1 ${viewMode === 'chart'
-                  ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-xs font-semibold'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
-                  }`}
+                className={`em-segmented-item ${
+                  viewMode === 'chart' ? 'em-segmented-item-active' : ''
+                }`}
               >
                 <BarChart2 className="w-3.5 h-3.5" /> Chart
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('table')}
-                className={`px-2.5 py-1 text-xs rounded-md transition flex items-center gap-1 ${viewMode === 'table'
-                  ? 'bg-white dark:bg-slate-700 text-slate-800 dark:text-white shadow-xs font-semibold'
-                  : 'text-slate-500 hover:text-slate-800 dark:hover:text-white'
-                  }`}
+                className={`em-segmented-item ${
+                  viewMode === 'table' ? 'em-segmented-item-active' : ''
+                }`}
               >
                 <TableIcon className="w-3.5 h-3.5" /> Table
               </button>
             </div>
 
             <button
+              type="button"
               onClick={downloadCsv}
-              className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 transition flex items-center gap-1.5"
+              className="em-btn-secondary"
             >
-              <Download className="w-3.5 h-3.5" /> Download CSV
+              <Download className="w-3.5 h-3.5 text-[#34D399]" /> Download CSV
             </button>
           </div>
         </div>
 
-        {/* Loading Spinner */}
+        {/* Content */}
         {loading ? (
           <div className="h-64 flex items-center justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-rose-500"></div>
+            <div className="em-spinner h-9 w-9" aria-label="Loading table data" />
           </div>
         ) : (
           <>
-            {/* Visual Chart Area */}
             {(viewMode === 'both' || viewMode === 'chart') && renderChart()}
 
-            {/* Table Area */}
             {(viewMode === 'both' || viewMode === 'table') && (
-              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-xs text-slate-700 dark:text-slate-300">
-                  <thead className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 uppercase font-semibold border-b border-slate-200 dark:border-slate-800">
+              <div className="em-table-wrap">
+                <table className="em-table">
+                  <thead>
                     <tr>
                       {currentTableData?.columns.map((col) => (
-                        <th key={col} className="px-4 py-3 whitespace-nowrap">
-                          {col.replace(/_/g, ' ')}
-                        </th>
+                        <th key={col}>{col.replace(/_/g, ' ')}</th>
                       ))}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 font-mono">
+                  <tbody className="font-mono tabular-nums">
                     {filteredRows.length > 0 ? (
                       filteredRows.map((row, idx) => (
-                        <tr
-                          key={idx}
-                          className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
-                        >
+                        <tr key={idx}>
                           {row.map((cell, cIdx) => (
-                            <td key={cIdx} className="px-4 py-2.5 whitespace-nowrap">
+                            <td
+                              key={cIdx}
+                              className={`whitespace-nowrap ${
+                                cIdx === 0 ? 'text-[#ECFDF5] font-semibold font-sans' : ''
+                              }`}
+                            >
                               {typeof cell === 'number'
                                 ? cell.toLocaleString(undefined, { maximumFractionDigits: 4 })
                                 : String(cell)}
@@ -376,7 +490,7 @@ export const EdaExplorer: React.FC = () => {
                       <tr>
                         <td
                           colSpan={currentTableData?.columns.length || 1}
-                          className="px-4 py-8 text-center text-slate-400 font-sans"
+                          className="px-4 py-8 text-center text-[#76958A] font-sans"
                         >
                           No matching records found
                         </td>

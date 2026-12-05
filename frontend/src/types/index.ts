@@ -73,3 +73,17 @@ export interface PipelineRunResponse {
     loaded: number;
   };
 }
+
+export interface PredictRequest {
+  price: number;
+  release_month: number;
+  genres: string;
+  platforms: string[];
+}
+
+export interface PredictResponse {
+  predicted_tier: 'Low' | 'Medium' | 'High' | string;
+  confidence?: number;
+  probabilities?: Record<string, number>;
+  model_version?: string;
+}
