@@ -1,0 +1,8 @@
+$kind: http-request
+name: http://localhost:8000/api/health
+description: ""
+url: http://localhost:8000/api/games?page=2
+method: GET
+queryParams:
+  page: "2"
+order: 1000
