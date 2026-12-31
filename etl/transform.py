@@ -1,9 +1,11 @@
+
 """
 transform.py – Pandas-based data transformation.
 
 Responsibilities:
-  • Parse ``owners`` range string → owners_min, owners_max, owners_mid
-  • Derive ``popularity_tier`` with configurable cut-offs
+  • Normalize API values, including dictionaries and lists
+  • Parse owners range string → owners_min, owners_max, owners_mid
+  • Derive popularity_tier
   • Parse dates → release_year, release_month
   • Split semicolon-separated fields into binary flags
   • Compute review_score with division-by-zero guard
@@ -12,6 +14,7 @@ Responsibilities:
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any
 
@@ -23,140 +26,302 @@ from etl.config import POST_LAUNCH_FIELDS, TIER_LOW_MAX, TIER_MEDIUM_MAX
 logger = logging.getLogger(__name__)
 
 
-# ── Owners parsing ─────────────────────────────────────────────────────────
+# ── Safe value normalization ──────────────────────────────────────
 
+def is_missing(value: Any) -> bool:
+    """Safely check scalar missing values."""
+    if value is None:
+        return True
+
+    if isinstance(value, (dict, list, tuple, set)):
+        return False
+
+    try:
+        return bool(pd.isna(value))
+    except (TypeError, ValueError):
+        return False
+
+
+def normalize_text(value: Any) -> str:
+    """Convert API text, dictionaries and lists into safe strings."""
+
+    if is_missing(value):
+        return ""
+
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
+
+    if isinstance(value, (list, tuple, set)):
+        return "; ".join(str(item) for item in value)
+
+    return str(value).strip()
+
+
+# ── Owners parsing ────────────────────────────────────────────────
 
 def parse_owners(owners_str: Any) -> tuple[int, int, float]:
-    """Parse an owners range string like ``"20000-50000"`` into (min, max, mid).
+    """Parse an owners range into min, max and midpoint."""
 
-    Returns ``(0, 0, 0.0)`` for un-parseable values.
-    """
-    if pd.isna(owners_str):
+    if is_missing(owners_str):
         return 0, 0, 0.0
-    text = str(owners_str).replace(",", "").replace(" ", "")
+
+    text = normalize_text(owners_str)
+    text = text.replace(",", "").replace(" ", "")
+
     parts = text.split("-")
+
     if len(parts) != 2:
-        # Try ".." separator that SteamSpy sometimes uses
         parts = text.split("..")
+
     if len(parts) != 2:
         logger.debug("Unparseable owners string: %r", owners_str)
         return 0, 0, 0.0
+
     try:
-        lo, hi = int(parts[0]), int(parts[1])
+        lo = int(parts[0])
+        hi = int(parts[1])
+
+        if lo < 0 or hi < 0 or lo > hi:
+            return 0, 0, 0.0
+
         return lo, hi, (lo + hi) / 2.0
+
     except (ValueError, TypeError):
         return 0, 0, 0.0
 
 
-def assign_tier(owners_max: int) -> str:
-    """Map *owners_max* to a popularity tier label.
+# ── Popularity tier ───────────────────────────────────────────────
 
-    Tier boundaries are imported from ``etl.config``:
-      - Low:    owners_max <= 20 000
-      - Medium: 20 000 < owners_max <= 200 000
-      - High:   owners_max > 200 000
-    """
+def assign_tier(owners_max: int) -> str:
+    """Map owners_max to a popularity tier."""
+
     if owners_max <= TIER_LOW_MAX:
         return "Low"
+
     if owners_max <= TIER_MEDIUM_MAX:
         return "Medium"
+
     return "High"
 
 
-# ── Main transform function ───────────────────────────────────────────────
-
+# ── Main transform function ───────────────────────────────────────
 
 def transform(df: pd.DataFrame) -> pd.DataFrame:
-    """Apply all cleaning and feature-engineering steps.
+    """Clean and transform raw extracted game data."""
 
-    Args:
-        df: Raw DataFrame straight from the extraction stage.
-
-    Returns:
-        Cleaned DataFrame with derived columns, ready for validation.
-    """
     logger.info("Transform: starting with %d rows", len(df))
+
     initial_count = len(df)
 
-    # ── 1. Drop duplicate appids ──────────────────────────────────────
-    df = df.drop_duplicates(subset="appid", keep="first").copy()
+    # ── 1. Normalize API object values ────────────────────────────
+
+    # Convert unexpected dictionary/list values to safe text.
+    # This prevents string operations from crashing on API objects.
+
+    text_fields = [
+        "name",
+        "developer",
+        "publisher",
+        "platforms",
+        "categories",
+        "genres",
+        "steamspy_tags",
+        "owners",
+    ]
+
+    for field in text_fields:
+        if field in df.columns:
+            df[field] = df[field].apply(normalize_text)
+
+    # ── 2. Remove duplicate appids ────────────────────────────────
+
+    if "appid" in df.columns:
+        df = df.drop_duplicates(
+            subset="appid",
+            keep="first",
+        ).copy()
+
     dupes_removed = initial_count - len(df)
+
     if dupes_removed:
         logger.info("Removed %d duplicate appid rows", dupes_removed)
 
-    # ── 2. Parse owners range ─────────────────────────────────────────
-    parsed = df["owners"].apply(parse_owners)
-    df["owners_min"] = parsed.apply(lambda t: t[0])
-    df["owners_max"] = parsed.apply(lambda t: t[1])
-    df["owners_mid"] = parsed.apply(lambda t: t[2])
+    # ── 3. Parse owners ───────────────────────────────────────────
 
-    # ── 3. Popularity tier ────────────────────────────────────────────
+    if "owners" in df.columns:
+        parsed = df["owners"].apply(parse_owners)
+
+        df["owners_min"] = parsed.apply(lambda t: t[0])
+        df["owners_max"] = parsed.apply(lambda t: t[1])
+        df["owners_mid"] = parsed.apply(lambda t: t[2])
+
+    else:
+        df["owners_min"] = 0
+        df["owners_max"] = 0
+        df["owners_mid"] = 0.0
+
+    # ── 4. Popularity tier ────────────────────────────────────────
+
     df["popularity_tier"] = df["owners_max"].apply(assign_tier)
+
     tier_counts = df["popularity_tier"].value_counts()
-    tier_pct = df["popularity_tier"].value_counts(normalize=True).mul(100).round(1)
-    logger.info(
-        "Tier distribution — %s",
-        ", ".join(f"{t}: {tier_counts[t]} ({tier_pct[t]}%%)" for t in ["Low", "Medium", "High"] if t in tier_counts.index),
+
+    tier_pct = (
+        df["popularity_tier"]
+        .value_counts(normalize=True)
+        .mul(100)
+        .round(1)
     )
 
-    # ── 4. Date parsing ───────────────────────────────────────────────
-    df["release_date"] = pd.to_datetime(df["release_date"], errors="coerce")
-    df["release_year"] = df["release_date"].dt.year.fillna(0).astype(int)
-    df["release_month"] = df["release_date"].dt.month.fillna(0).astype(int)
+    logger.info(
+        "Tier distribution — %s",
+        ", ".join(
+            f"{t}: {tier_counts[t]} ({tier_pct[t]}%)"
+            for t in ["Low", "Medium", "High"]
+            if t in tier_counts.index
+        ),
+    )
 
-    # ── 5. Handle missing / default values ────────────────────────────
-    df["price"] = pd.to_numeric(df["price"], errors="coerce").fillna(0.0)
-    df["required_age"] = pd.to_numeric(df["required_age"], errors="coerce").fillna(0).astype(int)
-    df["achievements"] = pd.to_numeric(df["achievements"], errors="coerce").fillna(0).astype(int)
-    df["positive_ratings"] = pd.to_numeric(df["positive_ratings"], errors="coerce").fillna(0).astype(int)
-    df["negative_ratings"] = pd.to_numeric(df["negative_ratings"], errors="coerce").fillna(0).astype(int)
-    df["average_playtime"] = pd.to_numeric(df["average_playtime"], errors="coerce").fillna(0).astype(int)
-    df["median_playtime"] = pd.to_numeric(df["median_playtime"], errors="coerce").fillna(0).astype(int)
-    df["english"] = pd.to_numeric(df["english"], errors="coerce").fillna(1).astype(int)
+    # ── 5. Date parsing ───────────────────────────────────────────
 
-    # Fill missing text fields
-    df["name"] = df["name"].fillna("").astype(str)
-    df["developer"] = df["developer"].fillna("Unknown")
-    df["publisher"] = df["publisher"].fillna("Unknown")
-    df["platforms"] = df["platforms"].fillna("windows")
-    df["categories"] = df["categories"].fillna("")
-    df["genres"] = df["genres"].fillna("")
-    df["steamspy_tags"] = df["steamspy_tags"].fillna("")
+    if "release_date" in df.columns:
+        df["release_date"] = pd.to_datetime(
+            df["release_date"],
+            errors="coerce",
+        )
+    else:
+        df["release_date"] = pd.NaT
 
-    # ── 6. Platform / category binary flags ───────────────────────────
+    df["release_year"] = (
+        df["release_date"]
+        .dt.year
+        .fillna(0)
+        .astype(int)
+    )
+
+    df["release_month"] = (
+        df["release_date"]
+        .dt.month
+        .fillna(0)
+        .astype(int)
+    )
+
+    # ── 6. Numeric conversions ────────────────────────────────────
+
+    numeric_defaults = {
+        "price": 0.0,
+        "required_age": 0,
+        "achievements": 0,
+        "positive_ratings": 0,
+        "negative_ratings": 0,
+        "average_playtime": 0,
+        "median_playtime": 0,
+        "english": 1,
+    }
+
+    for field, default in numeric_defaults.items():
+
+        if field not in df.columns:
+            df[field] = default
+
+        df[field] = pd.to_numeric(
+            df[field],
+            errors="coerce",
+        ).fillna(default)
+
+        if field != "price":
+            df[field] = df[field].astype(int)
+
+    # ── 7. Missing text values ────────────────────────────────────
+
+    text_defaults = {
+        "name": "",
+        "developer": "Unknown",
+        "publisher": "Unknown",
+        "platforms": "windows",
+        "categories": "",
+        "genres": "",
+        "steamspy_tags": "",
+    }
+
+    for field, default in text_defaults.items():
+
+        if field not in df.columns:
+            df[field] = default
+
+        df[field] = df[field].apply(normalize_text)
+
+        df[field] = df[field].replace("", default)
+
+    # ── 8. Platform flags ─────────────────────────────────────────
+
     platforms_lower = df["platforms"].str.lower()
-    df["is_windows"] = platforms_lower.str.contains("windows", na=False).astype(int)
-    df["is_mac"] = platforms_lower.str.contains("mac", na=False).astype(int)
-    df["is_linux"] = platforms_lower.str.contains("linux", na=False).astype(int)
+
+    df["is_windows"] = (
+        platforms_lower.str.contains("windows", na=False)
+        .astype(int)
+    )
+
+    df["is_mac"] = (
+        platforms_lower.str.contains("mac", na=False)
+        .astype(int)
+    )
+
+    df["is_linux"] = (
+        platforms_lower.str.contains("linux", na=False)
+        .astype(int)
+    )
+
+    # ── 9. Free game flag ─────────────────────────────────────────
 
     df["is_free"] = (df["price"] == 0).astype(int)
 
-    categories_lower = df["categories"].str.lower()
-    df["has_multiplayer"] = categories_lower.str.contains("multi-player", na=False).astype(int)
-    df["has_singleplayer"] = categories_lower.str.contains("single-player", na=False).astype(int)
+    # ── 10. Category flags ────────────────────────────────────────
 
-    # ── 7. Review score (guarded div-by-zero) ─────────────────────────
-    total_ratings = df["positive_ratings"] + df["negative_ratings"]
+    categories_lower = df["categories"].str.lower()
+
+    df["has_multiplayer"] = (
+        categories_lower.str.contains(
+            "multi-player",
+            na=False,
+        ).astype(int)
+    )
+
+    df["has_singleplayer"] = (
+        categories_lower.str.contains(
+            "single-player",
+            na=False,
+        ).astype(int)
+    )
+
+    # ── 11. Review score ──────────────────────────────────────────
+
+    total_ratings = (
+        df["positive_ratings"]
+        + df["negative_ratings"]
+    )
+
     df["review_score"] = np.where(
         total_ratings > 0,
         df["positive_ratings"] / total_ratings,
         0.0,
     )
+
     df["review_score"] = df["review_score"].round(4)
 
-    # ── 8. Mark post-launch fields in metadata ───────────────────────
-    #    (This is documentation / schema-level; the columns stay in the
-    #     DataFrame but ``POST_LAUNCH_FIELDS`` from config.py lists them
-    #     so downstream stages can exclude them.)
+    # ── 12. Post-launch metadata ──────────────────────────────────
+
     logger.info(
         "Post-launch outcome fields (EDA only, excluded from future ML): %s",
         POST_LAUNCH_FIELDS,
     )
 
-    # ── Logging summary ──────────────────────────────────────────────
+    # ── 13. Summary ───────────────────────────────────────────────
+
     logger.info(
         "Transform complete: %d rows, %d columns",
         len(df),
         len(df.columns),
     )
+
     return df
